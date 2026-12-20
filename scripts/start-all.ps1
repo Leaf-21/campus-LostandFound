@@ -94,13 +94,63 @@ function Assert-Command($name, $hint) {
   return $true
 }
 
+# ---------- Node/npm 运行时探测 ----------
+# 系统 npm 可能因 Node 安装损坏而不可用（npm.cmd 无输出或报错）。
+# 此时自动回退到项目旁的 .tools 下的便携版 Node，并把它放到 PATH 最前面，
+# 后续启动器及其子进程都会使用它。
+function Test-NpmWorking([string]$cmdPath) {
+  if (-not (Test-Path -LiteralPath $cmdPath)) { return $null }
+  try {
+    $out = (& $cmdPath --version 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $out -match '^\d+\.\d+\.\d+') { return $out }
+  } catch { }
+  return $null
+}
+
+function Resolve-NodeRuntime {
+  # 1) 先试 PATH 里的 npm
+  $npmCmd = (Get-Command npm.cmd -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+  if ($npmCmd) {
+    $ver = Test-NpmWorking $npmCmd
+    if ($ver) { return $true }
+  }
+
+  # 2) 回退：查找便携版 Node
+  $candidates = New-Object System.Collections.ArrayList
+  if ($env:CAMPUS_LF_NODE_DIR) { [void]$candidates.Add((Join-Path $env:CAMPUS_LF_NODE_DIR 'npm.cmd')) }
+  $toolsParent = Split-Path -Parent $repoRoot
+  Get-ChildItem -Path (Join-Path $toolsParent '.tools') -Directory -Filter 'node*' -ErrorAction SilentlyContinue | ForEach-Object {
+    [void]$candidates.Add((Join-Path $_.FullName 'npm.cmd'))
+  }
+  Get-ChildItem -Path 'D:\NodeJS' -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+    [void]$candidates.Add((Join-Path $_.FullName 'npm.cmd'))
+  }
+
+  foreach ($cand in $candidates) {
+    $ver = Test-NpmWorking $cand
+    if ($ver) {
+      $nodeDir = Split-Path -Parent $cand
+      $env:PATH = "$nodeDir;$env:PATH"
+      Write-Host "  系统 npm 不可用，已改用便携版 Node：$nodeDir (npm $ver)" -ForegroundColor Yellow
+      return $true
+    }
+  }
+
+  Write-Host "  [错误] npm 不可用：PATH 中的 npm 无法正常运行（可能 Node 安装损坏）。" -ForegroundColor Red
+  Write-Host "         请重新安装 Node.js 26 LTS，或将便携版解压到 .tools 目录（可用环境变量 CAMPUS_LF_NODE_DIR 指向它）。" -ForegroundColor Red
+  return $false
+}
+
 # ---------- 前置检查 ----------
 Write-Host "========================================" -ForegroundColor Green
 Write-Host " 校园失物招领平台 — 启动中" -ForegroundColor Green
 Write-Host "========================================" -ForegroundColor Green
 
+Write-Host "\n检查 Node 运行时…" -ForegroundColor Yellow
+if (-not (Resolve-NodeRuntime)) { exit 1 }
+
 if (-not $SkipDeps) {
-  Write-Host "\n检查环境…" -ForegroundColor Yellow
+  Write-Host "检查环境…" -ForegroundColor Yellow
 
   $ok = $true
   $ok = (Assert-Command 'node' '请安装 Node.js 26 LTS（仓库根 .nvmrc 固定为 26）') -and $ok
