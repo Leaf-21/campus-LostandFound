@@ -89,10 +89,11 @@ export function summaryOf(u: Pick<MockUser, 'id' | 'nickname' | 'avatarUrl'>): U
   return { id: u.id, nickname: u.nickname, avatarUrl: u.avatarUrl }
 }
 
-// 演示图片：与物品一一对应的本地图片，由后端 /uploads/demo/ 提供
-// 与 backend/prisma/seed.ts 保持完全一致
+// 演示图片：与物品一一对应的本地照片，副本在 frontend/public/demo-images/（来源 backend/uploads/demo/）
+// Mock 模式直接用前端本地图片，不依赖后端；真实联调模式由后端 /uploads/demo/ 提供
 const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1').replace(/\/api\/v1\/?$/, '')
 function img(name: string): string {
+  if (import.meta.env.VITE_USE_MOCK === 'true') return `/demo-images/${name}.jpg`
   return `${API_ORIGIN}/uploads/demo/${name}.jpg`
 }
 
