@@ -41,7 +41,11 @@ export async function listPosts(query: ListPostsQuery): Promise<PageResult<PostD
 }
 
 export interface PostDetailDto extends PostDto {
-  currentUserRelation: { isPublisher: boolean; myApplicationStatus: string | null } | null;
+  currentUserRelation: {
+    isPublisher: boolean;
+    myApplicationStatus: string | null;
+    isBookmarked: boolean;
+  } | null;
 }
 
 export async function getPostDetail(postId: string, viewerId?: string): Promise<PostDetailDto> {
@@ -59,9 +63,14 @@ export async function getPostDetail(postId: string, viewerId?: string): Promise<
       select: { status: true },
     });
     const preferred = apps.find((a) => a.status === 'PENDING' || a.status === 'ACCEPTED');
+    const bookmark = await prisma.bookmark.findUnique({
+      where: { userId_postId: { userId: viewerId, postId } },
+      select: { id: true },
+    });
     currentUserRelation = {
       isPublisher,
       myApplicationStatus: (preferred?.status ?? apps[0]?.status ?? null) as string | null,
+      isBookmarked: bookmark !== null,
     };
   }
 

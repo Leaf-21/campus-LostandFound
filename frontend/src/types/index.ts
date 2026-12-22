@@ -94,7 +94,25 @@ export interface PostDetail extends Post {
   currentUserRelation?: {
     isPublisher: boolean
     myApplicationStatus: ApplicationStatus | null
+    isBookmarked: boolean
   } | null
+}
+
+/** 评论 */
+export interface Comment {
+  id: string
+  postId: string
+  content: string
+  author: UserSummary
+  createdAt: string
+}
+
+/** 平台统计（首页看板） */
+export interface Stats {
+  totalPosts: number
+  openCount: number
+  resolvedCount: number
+  weekNewCount: number
 }
 
 /** 申请 */

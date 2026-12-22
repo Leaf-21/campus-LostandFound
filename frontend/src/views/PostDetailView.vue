@@ -10,6 +10,7 @@ import {
   MapPin,
   Package,
   Pencil,
+  Star,
   User
 } from 'lucide-vue-next'
 import ImageGallery from '@/components/ImageGallery.vue'
@@ -20,9 +21,11 @@ import EmptyState from '@/components/EmptyState.vue'
 import ApplicationCard from '@/components/ApplicationCard.vue'
 import ApplicationFormDialog from '@/components/ApplicationFormDialog.vue'
 import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue'
+import CommentSection from '@/components/CommentSection.vue'
 import { useApplicationActions } from '@/composables/useApplicationActions'
 import { createApplication, getPostApplications } from '@/api/applications'
 import { getPostDetail } from '@/api/posts'
+import { bookmarkPost, unbookmarkPost } from '@/api/bookmarks'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage, avatarText, formatDateTime } from '@/utils/format'
 import { POST_TYPE_LABEL, POST_TYPE_SHORT, postStatusExplanation } from '@/utils/constants'
@@ -63,6 +66,34 @@ const applyLabel = computed(() =>
 )
 
 const pendingCount = computed(() => apps.value.filter((a) => a.status === 'PENDING').length)
+
+/* ---------- 收藏 ---------- */
+const isBookmarked = computed(() => detail.value?.currentUserRelation?.isBookmarked ?? false)
+const bookmarkBusy = ref(false)
+
+async function toggleBookmark() {
+  if (!detail.value) return
+  if (!auth.isLoggedIn) {
+    goLogin()
+    return
+  }
+  bookmarkBusy.value = true
+  try {
+    if (isBookmarked.value) {
+      await unbookmarkPost(detail.value.id)
+      ElMessage.success('已取消收藏')
+      if (detail.value.currentUserRelation) detail.value.currentUserRelation.isBookmarked = false
+    } else {
+      await bookmarkPost(detail.value.id)
+      ElMessage.success('收藏成功，可在个人中心查看')
+      if (detail.value.currentUserRelation) detail.value.currentUserRelation.isBookmarked = true
+    }
+  } catch (e) {
+    ElMessage.error(errorMessage(e))
+  } finally {
+    bookmarkBusy.value = false
+  }
+}
 
 /* ---------- 申请处理（接受/拒绝/完成）二次确认 ---------- */
 const {
@@ -171,6 +202,16 @@ onMounted(() => {
               {{ POST_TYPE_LABEL[detail.postType] }}
             </span>
             <StatusBadge :status="detail.status" variant="post" :post-type="detail.postType" />
+            <el-button
+              class="bookmark-btn"
+              :class="{ 'bookmark-btn--active': isBookmarked }"
+              :loading="bookmarkBusy"
+              link
+              @click="toggleBookmark"
+            >
+              <Star :size="16" :fill="isBookmarked ? 'currentColor' : 'none'" />
+              {{ isBookmarked ? '已收藏' : '收藏' }}
+            </el-button>
           </div>
 
           <h1 class="detail-title">{{ detail.title }}</h1>
@@ -339,6 +380,9 @@ onMounted(() => {
           />
         </div>
       </section>
+
+      <!-- 评论区 -->
+      <CommentSection :post-id="detail.id" />
     </template>
 
     <!-- 提交申请弹窗 -->
@@ -424,6 +468,21 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.bookmark-btn {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+
+  :deep(svg) {
+    margin-right: 4px;
+    vertical-align: -2px;
+  }
+
+  &--active {
+    color: var(--color-accent);
+  }
 }
 
 .detail-title {

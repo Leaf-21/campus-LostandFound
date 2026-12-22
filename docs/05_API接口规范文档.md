@@ -309,6 +309,13 @@ PENDING ──发布者接受──> ACCEPTED ──发布者确认完成──>
 | 申请 | POST | `/applications/{applicationId}/decision` | 接受或拒绝申请 | P0 |
 | 申请 | POST | `/applications/{applicationId}/cancel` | 撤回本人申请 | P1 |
 | 申请 | POST | `/applications/{applicationId}/complete` | 确认交接完成 | P0 |
+| 评论 | GET | `/posts/{postId}/comments` | 查看某条信息的评论 | P1 |
+| 评论 | POST | `/posts/{postId}/comments` | 发表评论 | P1 |
+| 评论 | DELETE | `/comments/{commentId}` | 删除本人评论 | P1 |
+| 收藏 | POST | `/posts/{postId}/bookmark` | 收藏信息 | P1 |
+| 收藏 | DELETE | `/posts/{postId}/bookmark` | 取消收藏 | P1 |
+| 收藏 | GET | `/users/me/bookmarks` | 我的收藏 | P1 |
+| 统计 | GET | `/stats` | 平台统计 | P1 |
 | 管理 | GET | `/admin/posts` | 管理员查看信息 | P1 |
 | 管理 | POST | `/admin/posts/{postId}/hide` | 隐藏违规信息 | P1 |
 | 管理 | POST | `/admin/posts/{postId}/restore` | 恢复被隐藏信息 | P1 |
@@ -1009,3 +1016,175 @@ backend/src/
 4. 是否实现 P1 管理员功能。时间不足时优先保证 P0 主流程。
 
 除上述部署或环境配置项外，双方应以本文件作为接口实现和联调的共同依据。
+
+---
+
+## 17. 评论接口
+
+评论用于信息详情页的讨论区。信息处于 `OPEN`、`PROCESSING`、`RESOLVED`、`CLOSED` 状态时均可评论；`HIDDEN` 状态的信息不可评论（等同不存在）。评论按发表时间正序展示（讨论区顺序）。
+
+### 17.1 查看某条信息的评论
+
+`GET /posts/{postId}/comments`（公开）
+
+成功响应 `data` 为 **`Comment` 数组（不分页）**，按 `createdAt` 升序排列：
+
+```json
+[
+  {
+    "id": "60000000-0000-4000-8000-000000000001",
+    "postId": "30000000-0000-4000-8000-000000000001",
+    "content": "我在图书馆三楼见过这张卡，好像被放到服务台了。",
+    "author": {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "nickname": "小林",
+      "avatarUrl": null
+    },
+    "createdAt": "2026-11-16T16:10:00+08:00"
+  }
+]
+```
+
+`Comment` 对象字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | string | 评论 ID |
+| `postId` | string | 对应信息 ID |
+| `content` | string | 评论内容 |
+| `author` | UserSummary | 评论者公开信息 |
+| `createdAt` | string | 评论时间 |
+
+失败场景：信息不存在或已被隐藏返回 `404` / `40401`。
+
+### 17.2 发表评论
+
+`POST /posts/{postId}/comments`（需要登录）
+
+请求体：
+
+```json
+{
+  "content": "你好，我好像见过这个东西，可以联系我。"
+}
+```
+
+字段要求：`content` 必填，2–500 字（去首尾空格后校验）。
+
+成功响应：HTTP `201`
+
+```json
+{
+  "code": 0,
+  "message": "评论成功",
+  "data": null,
+  "requestId": "req-comment-001"
+}
+```
+
+失败场景：内容过短或过长返回 `400` / `40001`；信息不存在或已被隐藏返回 `404` / `40401`。
+
+### 17.3 删除评论
+
+`DELETE /comments/{commentId}`（需要登录）
+
+仅评论作者本人或管理员可删除。请求体可为空。
+
+成功响应：
+
+```json
+{
+  "code": 0,
+  "message": "删除成功",
+  "data": null,
+  "requestId": "req-comment-002"
+}
+```
+
+失败场景：非作者（且非管理员）删除返回 `403` / `40301`，提示「只能删除自己的评论」；评论不存在返回 `404` / `40401`。
+
+---
+
+## 18. 收藏接口
+
+收藏用于用户保存感兴趣的信息，便于在个人中心快速回看。收藏与取消均幂等：已收藏时再次收藏仍返回成功，未收藏时取消收藏也返回成功。信息处于 `HIDDEN` 状态不可收藏；本人发布的信息也允许收藏。
+
+### 18.1 收藏信息
+
+`POST /posts/{postId}/bookmark`（需要登录）
+
+请求体可为空。重复收藏幂等返回成功。
+
+成功响应：
+
+```json
+{
+  "code": 0,
+  "message": "收藏成功",
+  "data": null,
+  "requestId": "req-bookmark-001"
+}
+```
+
+失败场景：信息不存在或已被隐藏返回 `404` / `40401`。
+
+### 18.2 取消收藏
+
+`DELETE /posts/{postId}/bookmark`（需要登录）
+
+请求体可为空。幂等：未收藏时也返回成功。
+
+成功响应：
+
+```json
+{
+  "code": 0,
+  "message": "已取消收藏",
+  "data": null,
+  "requestId": "req-bookmark-002"
+}
+```
+
+### 18.3 我的收藏
+
+`GET /users/me/bookmarks`（需要登录）
+
+查询参数：`page`、`pageSize`（规则同 §2.7 分页格式）。
+
+成功响应 `data` 为统一分页结构，`items` 为 `Post` 对象数组（复用 §4.2 信息对象），按收藏时间倒序排列，且不返回 `HIDDEN` 状态的信息。
+
+---
+
+## 19. 统计接口
+
+### 19.1 平台统计
+
+`GET /stats`（公开）
+
+无需登录。成功响应 `data`：
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "totalPosts": 15,
+    "openCount": 7,
+    "resolvedCount": 2,
+    "weekNewCount": 5
+  },
+  "requestId": "req-stats-001"
+}
+```
+
+`data` 字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `totalPosts` | number | 信息总数（不含 `HIDDEN`） |
+| `openCount` | number | `OPEN` 状态信息数 |
+| `resolvedCount` | number | `RESOLVED` 状态信息数 |
+| `weekNewCount` | number | 近 7 天新增信息数（`createdAt` ≥ 当前时间减 7 天） |
+
+所有统计口径均排除 `HIDDEN` 状态信息。
+

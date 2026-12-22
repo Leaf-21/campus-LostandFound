@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core'
 
 const EXE = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-const BASE = 'http://localhost:4173'
+const BASE = process.env.BASE_URL || 'http://localhost:4173'
 const browser = await chromium.launch({ executablePath: EXE, headless: true })
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } })
 const p1 = await ctx.newPage() // 小林

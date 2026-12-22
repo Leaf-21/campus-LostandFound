@@ -58,6 +58,8 @@ model User {
   applications Application[]
   uploads      UploadedFile[]
   adminActions AdminAction[]
+  comments     Comment[]
+  bookmarks    Bookmark[]
 
   @@map("users")
 }
@@ -95,6 +97,8 @@ model Post {
   category     Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   images       PostImage[]
   applications Application[]
+  comments     Comment[]
+  bookmarks    Bookmark[]
 
   @@index([postType, status, createdAt])
   @@index([categoryId, status])
@@ -169,4 +173,34 @@ model AdminAction {
   @@index([targetType, targetId, createdAt])
   @@index([adminId, createdAt])
   @@map("admin_actions")
+}
+
+// 讨论区评论：OPEN/PROCESSING/RESOLVED/CLOSED 均可评论，HIDDEN 不可
+model Comment {
+  id        String   @id @default(uuid()) @db.Char(36)
+  postId    String   @map("post_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  content   String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Restrict)
+  author    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([postId, createdAt])
+  @@map("comments")
+}
+
+// 收藏：同一用户对同一信息仅一条（幂等收藏/取消）
+model Bookmark {
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  postId    String   @map("post_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt])
+  @@map("bookmarks")
 }

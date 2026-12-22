@@ -70,6 +70,17 @@ const seedUsers: MockUser[] = [
     email: null,
     role: 'USER',
     createdAt: '2026-11-16T09:40:00+08:00'
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000206',
+    account: 'admin',
+    password: 'Admin@2026',
+    nickname: '平台管理员',
+    avatarUrl: null,
+    phone: null,
+    email: null,
+    role: 'ADMIN',
+    createdAt: '2026-11-16T08:00:00+08:00'
   }
 ]
 
@@ -97,12 +108,31 @@ export function setCurrentUserId(id: string | null) {
 }
 
 /** Mock 数据持久化：同浏览器的多个标签页共享演示数据（双账号互动演示用；无痕窗口存储隔离，不互通） */
-const STORAGE_KEY = 'mock-db-v1'
+const STORAGE_KEY = 'mock-db-v2'
+
+/** 评论（存 authorId，出参时转 UserSummary） */
+export interface MockComment {
+  id: string
+  postId: string
+  authorId: string
+  content: string
+  createdAt: string
+}
+
+/** 收藏（userId + postId 唯一） */
+export interface MockBookmark {
+  id: string
+  userId: string
+  postId: string
+  createdAt: string
+}
 
 interface PersistedDb {
   posts: Post[]
   applications: Application[]
   users: MockUser[]
+  comments: MockComment[]
+  bookmarks: MockBookmark[]
 }
 
 function loadPersisted(): PersistedDb | null {
@@ -124,7 +154,7 @@ export const users: MockUser[] = persisted ? persisted.users : seedUsers
 /** 把内存数据写回 localStorage（每个写操作后调用） */
 export function persistDb(): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ posts, applications, users }))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ posts, applications, users, comments, bookmarks }))
   } catch {
     /* 演示数据量小，异常可忽略 */
   }
@@ -140,6 +170,11 @@ export function refreshDb(): void {
   applications.push(...db.applications)
   users.length = 0
   users.push(...db.users)
+  // 旧版本持久化数据没有评论/收藏字段，缺省回落到种子数据
+  comments.length = 0
+  comments.push(...(Array.isArray(db.comments) ? db.comments : seedComments))
+  bookmarks.length = 0
+  bookmarks.push(...(Array.isArray(db.bookmarks) ? db.bookmarks : seedBookmarks))
 }
 
 // 其他标签页写入数据（persistDb）时，本标签页自动刷新页面，双账号演示无需手动同步
@@ -199,6 +234,17 @@ function buildPost(id: string, seed: SeedPost): Post {
     createdAt,
     updatedAt: createdAt
   }
+}
+
+/** 演示种子相对时间：保证统计看板「本周新增」等指标在任意日期演示都有数据 */
+function seedIso(daysAgo: number, hour = 12): string {
+  const d = new Date(Date.now() - daysAgo * 86400000)
+  d.setHours(hour, 0, 0, 0)
+  return d.toISOString()
+}
+
+function seedIsoHours(hoursAgo: number): string {
+  return new Date(Date.now() - hoursAgo * 3600000).toISOString()
 }
 
 /** 种子信息：覆盖 OPEN/PROCESSING/RESOLVED/CLOSED、有图/无图、LOST/FOUND 全状态 */
@@ -266,8 +312,8 @@ const seedPosts: Post[] = [
   buildPost('30000000-0000-4000-8000-000000000011', [
     'FOUND', '捡到灰色保温水杯', 3,
     '图书馆二楼饮水处捡到一个灰色保温杯，杯底有一道划痕。请失主描述细节后认领。',
-    '图书馆二楼饮水处', '2026-11-18T10:20:00+08:00', 'OPEN', 0, [img('post-11-thermos-gray')], null,
-    '2026-11-18T10:45:00+08:00'
+    '图书馆二楼饮水处', seedIso(1, 10), 'OPEN', 0, [img('post-11-thermos-gray')], null,
+    seedIso(1, 10)
   ]),
   buildPost('30000000-0000-4000-8000-000000000012', [
     'LOST', '手机（黑色手机壳带贴纸）', 0,
@@ -278,8 +324,8 @@ const seedPosts: Post[] = [
   buildPost('30000000-0000-4000-8000-000000000013', [
     'FOUND', '捡到科学计算器', 2,
     '实验楼 B 栋 205 教室捡到一台科学计算器，屏幕一角有贴纸。请失主描述贴纸内容认领。',
-    '实验楼B栋205', '2026-11-18T11:00:00+08:00', 'OPEN', 2, [img('post-13-calculator')], null,
-    '2026-11-18T11:20:00+08:00'
+    '实验楼B栋205', seedIso(2, 11), 'OPEN', 2, [img('post-13-calculator')], null,
+    seedIso(2, 11)
   ]),
   buildPost('30000000-0000-4000-8000-000000000014', [
     'FOUND', '捡到羽毛球拍（两支）', 3,
@@ -290,8 +336,8 @@ const seedPosts: Post[] = [
   buildPost('30000000-0000-4000-8000-000000000015', [
     'FOUND', '捡到蓝色 U 盘（32G）', 0,
     '机房三楼 307 捡到一个蓝色 U 盘，32G，接口处有磨损。已有人申请认领，正在处理中。',
-    '机房三楼307', '2026-11-18T09:40:00+08:00', 'PROCESSING', 0, [img('post-15-usb')], null,
-    '2026-11-18T10:00:00+08:00'
+    '机房三楼307', seedIsoHours(21), 'PROCESSING', 0, [img('post-15-usb')], null,
+    seedIsoHours(20)
   ])
 ]
 
@@ -333,11 +379,11 @@ const seedApplications: Application[] = [
   // post11 我的招领（水杯）：收到 1 条待处理认领
   buildApplication('40000000-0000-4000-8000-000000000003', 10, 'CLAIM', 4,
     '灰色保温杯是我的！杯底有一道划痕，是上周在实验室蹭的，杯盖内侧还贴着一张卡通小贴纸。请问怎么联系您领取？',
-    'PENDING', null, '2026-11-18T11:10:00+08:00'),
+    'PENDING', null, seedIsoHours(26)),
   // post15 我的招领（U 盘）：已接受，待确认完成
   buildApplication('40000000-0000-4000-8000-000000000004', 14, 'CLAIM', 3,
     '蓝色 32G U 盘应该是我的，接口处有磨损，里面存的是我的课程设计和几张照片，可以核对内容。',
-    'ACCEPTED', '已确认特征，请到 3 号楼 501 找我领取。', '2026-11-18T10:30:00+08:00'),
+    'ACCEPTED', '已确认特征，请到 3 号楼 501 找我领取。', seedIsoHours(18)),
   // post12 小北的寻物（手机）：我提交的待处理线索
   buildApplication('40000000-0000-4000-8000-000000000005', 11, 'CLUE', 0,
     '我昨天下午 4 点半左右在操场看台附近看到有人捡起一部黑色手机，往体育馆方向走去了，建议去体育馆失物招领处问问。',
@@ -345,7 +391,7 @@ const seedApplications: Application[] = [
   // post13 橙子学姐的招领（计算器）：我被拒绝的认领
   buildApplication('40000000-0000-4000-8000-000000000006', 12, 'CLAIM', 0,
     '我上周在实验楼 B 栋丢了一台科学计算器，屏幕右上角贴了一张小贴纸。',
-    'REJECTED', '抱歉，你描述的计算器型号对不上，这个不是你的。', '2026-11-18T11:40:00+08:00'),
+    'REJECTED', '抱歉，你描述的计算器型号对不上，这个不是你的。', seedIso(1, 14)),
   // post6 橙子学姐的招领（雨伞）：我已被接受的认领
   buildApplication('40000000-0000-4000-8000-000000000007', 5, 'CLAIM', 0,
     '黑色折叠伞是我的，伞柄上有一道划痕，是上次雨天在校门口磕的。谢谢您！',
@@ -361,3 +407,54 @@ const seedApplications: Application[] = [
 ]
 
 export const applications: Application[] = persisted ? persisted.applications : seedApplications
+
+/** 种子评论：覆盖多帖讨论场景 */
+const seedComments: MockComment[] = [
+  {
+    id: '50000000-0000-4000-8000-000000000001',
+    postId: '30000000-0000-4000-8000-000000000005',
+    authorId: users[1].id,
+    content: '我是失主！钥匙上是不是挂着一个绿色小恐龙玩偶？我可以描述每一把钥匙的样子。',
+    createdAt: '2026-11-18T10:05:00+08:00'
+  },
+  {
+    id: '50000000-0000-4000-8000-000000000002',
+    postId: '30000000-0000-4000-8000-000000000005',
+    authorId: users[0].id,
+    content: '对，就是绿色小恐龙！那你明天中午到二食堂门口，我当面核对一下再交给你。',
+    createdAt: '2026-11-18T10:20:00+08:00'
+  },
+  {
+    id: '50000000-0000-4000-8000-000000000003',
+    postId: '30000000-0000-4000-8000-000000000013',
+    authorId: users[2].id,
+    content: '我们实验室上周也丢了一台计算器，帮顶一下，希望都能找回来。',
+    createdAt: seedIsoHours(30)
+  },
+  {
+    id: '50000000-0000-4000-8000-000000000004',
+    postId: '30000000-0000-4000-8000-000000000001',
+    authorId: users[4].id,
+    content: '校园卡丢了可以先去一卡通中心线上挂失，比干等快，找回后再解挂就行。',
+    createdAt: '2026-11-16T16:10:00+08:00'
+  }
+]
+
+/** 种子收藏：小林的 2 条收藏示例 */
+const seedBookmarks: MockBookmark[] = [
+  {
+    id: '60000000-0000-4000-8000-000000000001',
+    userId: users[0].id,
+    postId: '30000000-0000-4000-8000-000000000004',
+    createdAt: '2026-11-18T09:00:00+08:00'
+  },
+  {
+    id: '60000000-0000-4000-8000-000000000002',
+    userId: users[0].id,
+    postId: '30000000-0000-4000-8000-000000000012',
+    createdAt: '2026-11-17T17:30:00+08:00'
+  }
+]
+
+export const comments: MockComment[] = persisted?.comments ?? seedComments
+export const bookmarks: MockBookmark[] = persisted?.bookmarks ?? seedBookmarks
