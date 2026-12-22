@@ -1,9 +1,11 @@
 import dayjs from 'dayjs'
 import { ApiError, tokenStore } from '@/api/http'
+import { refreshDb } from './db'
 import type { PageResult } from '@/types'
 
-/** 模拟网络延迟 200–400ms（docs/06 Mock 约定） */
+/** 模拟网络延迟 200–400ms（docs/06 Mock 约定）；每次请求前同步其他标签页写入的数据 */
 export function delay(): Promise<void> {
+  refreshDb()
   return new Promise((resolve) => setTimeout(resolve, 200 + Math.random() * 200))
 }
 

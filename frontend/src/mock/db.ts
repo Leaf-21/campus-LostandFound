@@ -15,7 +15,7 @@ export const categories: Category[] = [
   { id: '10000000-0000-4000-8000-000000000006', name: '其他', sort: 6 }
 ]
 
-export const users: MockUser[] = [
+const seedUsers: MockUser[] = [
   {
     id: '00000000-0000-4000-8000-000000000201',
     account: 'student2026',
@@ -73,11 +73,80 @@ export const users: MockUser[] = [
   }
 ]
 
-/** 当前登录用户（Mock 内存态，刷新页面后回落到演示账号 users[0]） */
-export let currentUserId: string | null = null
+/** 当前登录用户（Mock 内存态 + sessionStorage 持久化：每个标签页独立，刷新后身份不丢，与 token 同生命周期） */
+const MOCK_USER_KEY = 'mock-current-user'
+
+function readStoredUserId(): string | null {
+  try {
+    return sessionStorage.getItem(MOCK_USER_KEY)
+  } catch {
+    return null
+  }
+}
+
+export let currentUserId: string | null = readStoredUserId()
 
 export function setCurrentUserId(id: string | null) {
   currentUserId = id
+  try {
+    if (id) sessionStorage.setItem(MOCK_USER_KEY, id)
+    else sessionStorage.removeItem(MOCK_USER_KEY)
+  } catch {
+    /* 忽略存储异常 */
+  }
+}
+
+/** Mock 数据持久化：同浏览器的多个标签页共享演示数据（双账号互动演示用；无痕窗口存储隔离，不互通） */
+const STORAGE_KEY = 'mock-db-v1'
+
+interface PersistedDb {
+  posts: Post[]
+  applications: Application[]
+  users: MockUser[]
+}
+
+function loadPersisted(): PersistedDb | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const db = JSON.parse(raw) as PersistedDb
+    return Array.isArray(db?.posts) && Array.isArray(db?.applications) && Array.isArray(db?.users) ? db : null
+  } catch {
+    return null
+  }
+}
+
+const persisted = loadPersisted()
+
+/** 用户表同样共享：新注册的账号在其他标签页、刷新后都能登录 */
+export const users: MockUser[] = persisted ? persisted.users : seedUsers
+
+/** 把内存数据写回 localStorage（每个写操作后调用） */
+export function persistDb(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ posts, applications, users }))
+  } catch {
+    /* 演示数据量小，异常可忽略 */
+  }
+}
+
+/** 从 localStorage 重读数据（每个 Mock 请求前调用，保证跨标签页一致） */
+export function refreshDb(): void {
+  const db = loadPersisted()
+  if (!db) return
+  posts.length = 0
+  posts.push(...db.posts)
+  applications.length = 0
+  applications.push(...db.applications)
+  users.length = 0
+  users.push(...db.users)
+}
+
+// 其他标签页写入数据（persistDb）时，本标签页自动刷新页面，双账号演示无需手动同步
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) window.location.reload()
+  })
 }
 
 export function getCurrentMockUser(): MockUser | null {
@@ -133,7 +202,7 @@ function buildPost(id: string, seed: SeedPost): Post {
 }
 
 /** 种子信息：覆盖 OPEN/PROCESSING/RESOLVED/CLOSED、有图/无图、LOST/FOUND 全状态 */
-export const posts: Post[] = [
+const seedPosts: Post[] = [
   buildPost('30000000-0000-4000-8000-000000000001', [
     'LOST', '丢失校园卡一张（深色卡面）', 1,
     '今天下午在图书馆三楼自习区丢了一张校园卡，深色卡面印有校徽。捡到的同学请联系我，非常感谢！',
@@ -226,6 +295,8 @@ export const posts: Post[] = [
   ])
 ]
 
+export const posts: Post[] = persisted ? persisted.posts : seedPosts
+
 function buildApplication(
   id: string,
   postIdx: number,
@@ -251,7 +322,7 @@ function buildApplication(
 }
 
 /** 种子申请：覆盖 PENDING/ACCEPTED/REJECTED/COMPLETED 全状态 */
-export const applications: Application[] = [
+const seedApplications: Application[] = [
   // post7 我的寻物（电脑包）：收到 2 条待处理线索
   buildApplication('40000000-0000-4000-8000-000000000001', 6, 'CLUE', 1,
     '我昨天下午 4 点左右在图书馆一楼存包处旁边的长椅上见过一个深灰色电脑包，后来就没注意了，建议回去看看或者问一下管理员。',
@@ -288,3 +359,5 @@ export const applications: Application[] = [
     '我在三教 302 讲台下面的抽屉里看到过一本高数下册，可以去看看。',
     'COMPLETED', '谢谢你的线索，书已经找回来了！', '2026-11-16T11:00:00+08:00')
 ]
+
+export const applications: Application[] = persisted ? persisted.applications : seedApplications

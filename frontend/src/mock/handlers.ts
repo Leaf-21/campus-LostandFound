@@ -21,6 +21,7 @@ import {
   applications,
   categories,
   getCurrentMockUser,
+  persistDb,
   posts,
   setCurrentUserId,
   summaryOf,
@@ -28,6 +29,13 @@ import {
   type MockUser
 } from './db'
 import { delay, mockId, nowIso, paginate, requireAuth } from './helpers'
+
+/** Mock 演示用上传图映射：blob URL 只在本标签页有效，双账号演示会裂图，统一映射为本地演示图 */
+const DEMO_UPLOAD_IMAGES = [
+  '/demo-images/post-05-keys.jpg',
+  '/demo-images/post-11-thermos-gray.jpg',
+  '/demo-images/post-03-earbuds.jpg'
+]
 
 /* ---------- 内部工具 ---------- */
 
@@ -90,6 +98,7 @@ export async function mockRegister(payload: RegisterInput): Promise<RegisterResu
     createdAt: nowIso()
   }
   users.push(user)
+  persistDb()
   return { id: user.id, account: user.account, nickname: user.nickname, role: user.role }
 }
 
@@ -121,7 +130,7 @@ export async function mockUploadFile(file: File): Promise<FileInfo> {
   await delay()
   return {
     fileId: mockId('file-'),
-    url: URL.createObjectURL(file),
+    url: DEMO_UPLOAD_IMAGES[Math.abs(file.name.length + file.size) % DEMO_UPLOAD_IMAGES.length],
     fileName: file.name,
     size: file.size,
     contentType: file.type || 'image/png'
@@ -202,6 +211,7 @@ export async function mockCreatePost(input: PostCreateInput): Promise<Post> {
     updatedAt: now
   }
   posts.unshift(post)
+  persistDb()
   return withCount(post)
 }
 
@@ -221,6 +231,7 @@ export async function mockUpdatePost(id: string, input: PostUpdateInput): Promis
     if (value !== undefined) (patch as Record<string, unknown>)[key] = value
   })
   Object.assign(post, patch, { updatedAt: nowIso() })
+  persistDb()
   return withCount(post)
 }
 
@@ -286,6 +297,7 @@ export async function mockCreateApplication(
     updatedAt: now
   }
   applications.push(app)
+  persistDb()
   return app
 }
 
@@ -336,6 +348,7 @@ export async function mockDecideApplication(id: string, input: DecisionInput): P
   app.reviewNote = input.reviewNote || null
   touch(app)
   post.updatedAt = nowIso()
+  persistDb()
   return { ...app }
 }
 
@@ -354,6 +367,7 @@ export async function mockCompleteApplication(id: string): Promise<Application> 
   post.status = 'RESOLVED'
   touch(app)
   post.updatedAt = nowIso()
+  persistDb()
   return { ...app }
 }
 
@@ -369,5 +383,6 @@ export async function mockCancelApplication(id: string): Promise<Application> {
   }
   app.status = 'CANCELLED'
   touch(app)
+  persistDb()
   return { ...app }
 }
