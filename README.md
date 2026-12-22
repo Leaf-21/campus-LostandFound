@@ -99,13 +99,14 @@ powershell -ExecutionPolicy Bypass -File scripts\stop-all.ps1
 ### 5.2 手动启动（分步）
 
 ```bash
-# 1. 数据库（项目专用 3307 实例）
-powershell -ExecutionPolicy Bypass -File D:\dsh_project\.tools\start-mysql-lf.ps1
+# 1. 数据库：本机 MySQL 8.4，先创建开发库与测试库（SQL 见 docs/10 §4.1）
+#    连接信息以 backend/.env 的 DATABASE_URL 为准（默认 3307，可改成 3306）
 
 # 2. 后端
 cd backend
 npm ci
 cp .env.example .env   # Windows PowerShell: Copy-Item .env.example .env
+npx prisma generate && npx prisma migrate dev && npx prisma db seed
 npm run dev            # http://localhost:3000
 
 # 3. 前端（另开终端）
@@ -118,6 +119,18 @@ npm run dev            # http://localhost:5173
 - 健康检查：`http://localhost:3000/health`（返回 `code=0`、`data.status="UP"`）。
 - 提交前检查：`npm run lint && npm run typecheck && npm test && npm run build`。
 - 更多脚本与目录说明见 `backend/README.md`；部署说明见 `docs/14_部署与交付说明.md`。
+
+### 5.3 助教运行检查指引
+
+- **只看界面与交互（无需数据库，推荐）**：前端默认 Mock 模式（`.env` 里 `VITE_USE_MOCK=true`），只需
+  `cd frontend && npm ci && npm run dev`，访问 http://localhost:5173。演示账号：
+  `student2026 / Passw0rd!`、`azhe2026 / Passw0rd!`、管理员 `admin / Admin@2026`。
+- **完整前后端**：本机安装 MySQL 8.4 → 按 `docs/10_环境配置与部署说明.md` §4.1 执行建库 SQL →
+  复制 `backend/.env.example` 为 `.env`，把 `DATABASE_URL` 和 `TEST_DATABASE_URL` 中的
+  `127.0.0.1:3307` 改成本机 MySQL 地址与端口（系统默认实例为 `3306`）→
+  执行 `npx prisma generate && npx prisma migrate dev && npx prisma db seed` → `npm run dev`。
+- 一键启动脚本 `scripts\start-all.ps1` 中的 MySQL 启动路径为本组开发机配置；
+  在其它机器上先按"完整前后端"完成一次初始化，或直接用 Mock 模式。
 
 ## 6. 文档入口
 
