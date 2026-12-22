@@ -13,6 +13,8 @@ export const ADMIN_PASSWORD = 'Admin@Test2026';
 export async function resetDb(): Promise<void> {
   await prisma.adminAction.deleteMany();
   await prisma.application.deleteMany();
+  await prisma.comment.deleteMany();
+  await prisma.bookmark.deleteMany();
   await prisma.postImage.deleteMany();
   await prisma.post.deleteMany();
   await prisma.uploadedFile.deleteMany();

@@ -3,6 +3,7 @@ import type {
   Application,
   ApplicationQuery,
   Category,
+  Comment,
   DecisionInput,
   FileInfo,
   LoginInput,
@@ -15,17 +16,21 @@ import type {
   PostUpdateInput,
   RegisterInput,
   RegisterResult,
+  Stats,
   User
 } from '@/types'
 import {
   applications,
+  bookmarks,
   categories,
+  comments,
   getCurrentMockUser,
   persistDb,
   posts,
   setCurrentUserId,
   summaryOf,
   users,
+  type MockComment,
   type MockUser
 } from './db'
 import { delay, mockId, nowIso, paginate, requireAuth } from './helpers'
@@ -65,7 +70,7 @@ function toPublicUser(u: MockUser): User {
 
 function findPost(id: string): Post {
   const post = posts.find((p) => p.id === id)
-  if (!post) throw new ApiError('信息不存在或已被删除', 404, 40401)
+  if (!post || post.status === 'HIDDEN') throw new ApiError('信息不存在或已被删除', 404, 40401)
   return post
 }
 
@@ -141,7 +146,7 @@ export async function mockUploadFile(file: File): Promise<FileInfo> {
 
 export async function mockGetPosts(query: PostQuery = {}): Promise<PageResult<Post>> {
   await delay()
-  let list = posts.map(withCount)
+  let list = posts.filter((p) => p.status !== 'HIDDEN').map(withCount)
   if (query.postType) list = list.filter((p) => p.postType === query.postType)
   if (query.status) {
     list = list.filter((p) => p.status === query.status)
@@ -182,7 +187,8 @@ export async function mockGetPostDetail(id: string): Promise<PostDetail> {
     const myApp = mine[0]
     detail.currentUserRelation = {
       isPublisher: post.publisher.id === me.id,
-      myApplicationStatus: myApp?.status ?? null
+      myApplicationStatus: myApp?.status ?? null,
+      isBookmarked: bookmarks.some((b) => b.userId === me.id && b.postId === id)
     }
   }
   return detail
@@ -385,4 +391,141 @@ export async function mockCancelApplication(id: string): Promise<Application> {
   touch(app)
   persistDb()
   return { ...app }
+}
+
+/* ---------- 评论 ---------- */
+
+function toCommentDto(c: MockComment): Comment {
+  const author = users.find((u) => u.id === c.authorId) ?? users[0]
+  return { id: c.id, postId: c.postId, content: c.content, author: summaryOf(author), createdAt: c.createdAt }
+}
+
+export async function mockGetComments(postId: string): Promise<Comment[]> {
+  await delay()
+  findPost(postId)
+  return comments
+    .filter((c) => c.postId === postId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(toCommentDto)
+}
+
+export async function mockCreateComment(postId: string, body: { content: string }): Promise<Comment> {
+  await delay()
+  const me = current()
+  findPost(postId)
+  const c: MockComment = { id: mockId('cmt-'), postId, authorId: me.id, content: body.content, createdAt: nowIso() }
+  comments.push(c)
+  persistDb()
+  return toCommentDto(c)
+}
+
+export async function mockDeleteComment(commentId: string): Promise<void> {
+  await delay()
+  const me = current()
+  const idx = comments.findIndex((c) => c.id === commentId)
+  if (idx === -1) throw new ApiError('评论不存在或已被删除', 404, 40401)
+  if (comments[idx].authorId !== me.id && me.role !== 'ADMIN') {
+    throw new ApiError('只能删除自己的评论', 403, 40301)
+  }
+  comments.splice(idx, 1)
+  persistDb()
+}
+
+/* ---------- 收藏 ---------- */
+
+export async function mockBookmarkPost(postId: string): Promise<void> {
+  await delay()
+  const me = current()
+  findPost(postId)
+  if (!bookmarks.some((b) => b.userId === me.id && b.postId === postId)) {
+    bookmarks.push({ id: mockId('bmk-'), userId: me.id, postId, createdAt: nowIso() })
+    persistDb()
+  }
+}
+
+export async function mockUnbookmarkPost(postId: string): Promise<void> {
+  await delay()
+  const me = current()
+  const idx = bookmarks.findIndex((b) => b.userId === me.id && b.postId === postId)
+  if (idx !== -1) {
+    bookmarks.splice(idx, 1)
+    persistDb()
+  }
+}
+
+export async function mockGetMyBookmarks(
+  query: { page?: number; pageSize?: number } = {}
+): Promise<PageResult<Post>> {
+  await delay()
+  const me = current()
+  const list = bookmarks
+    .filter((b) => b.userId === me.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((b) => posts.find((p) => p.id === b.postId && p.status !== 'HIDDEN'))
+    .filter((p): p is Post => !!p)
+    .map(withCount)
+  return paginate(list, query.page ?? 1, query.pageSize ?? 12)
+}
+
+/* ---------- 统计 ---------- */
+
+export async function mockGetStats(): Promise<Stats> {
+  await delay()
+  const visible = posts.filter((p) => p.status !== 'HIDDEN')
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString()
+  return {
+    totalPosts: visible.length,
+    openCount: visible.filter((p) => p.status === 'OPEN').length,
+    resolvedCount: visible.filter((p) => p.status === 'RESOLVED').length,
+    weekNewCount: visible.filter((p) => p.createdAt >= weekAgo).length
+  }
+}
+
+/* ---------- 管理员 ---------- */
+
+export async function mockGetAdminPosts(
+  query: { keyword?: string; status?: Post['status']; page?: number; pageSize?: number } = {}
+): Promise<PageResult<Post>> {
+  await delay()
+  const me = current()
+  if (me.role !== 'ADMIN') throw new ApiError('需要管理员权限', 403, 40301)
+  let list = posts.map(withCount)
+  if (query.keyword) {
+    const k = query.keyword.toLowerCase()
+    list = list.filter(
+      (p) => p.title.toLowerCase().includes(k) || p.publisher.nickname.toLowerCase().includes(k)
+    )
+  }
+  if (query.status) list = list.filter((p) => p.status === query.status)
+  list = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  return paginate(list, query.page ?? 1, query.pageSize ?? 12)
+}
+
+export async function mockHidePost(postId: string, body: { reason?: string }): Promise<Post> {
+  await delay()
+  const me = current()
+  if (me.role !== 'ADMIN') throw new ApiError('需要管理员权限', 403, 40301)
+  const post = posts.find((p) => p.id === postId)
+  if (!post) throw new ApiError('信息不存在或已被删除', 404, 40401)
+  if (post.status === 'HIDDEN') throw new ApiError('该信息已处于隐藏状态', 409, 40901)
+  // 与 docs/13 D9 一致：隐藏时保存原状态，恢复时还原
+  ;(post as Post & { previousStatus?: Post['status'] }).previousStatus = post.status
+  post.status = 'HIDDEN'
+  post.updatedAt = nowIso()
+  persistDb()
+  return withCount(post)
+}
+
+export async function mockRestorePost(postId: string): Promise<Post> {
+  await delay()
+  const me = current()
+  if (me.role !== 'ADMIN') throw new ApiError('需要管理员权限', 403, 40301)
+  const post = posts.find((p) => p.id === postId)
+  if (!post) throw new ApiError('信息不存在或已被删除', 404, 40401)
+  if (post.status !== 'HIDDEN') throw new ApiError('该信息未处于隐藏状态', 409, 40901)
+  const prev = (post as Post & { previousStatus?: Post['status'] }).previousStatus ?? 'OPEN'
+  post.status = prev
+  post.updatedAt = nowIso()
+  persistDb()
+  return withCount(post)
 }

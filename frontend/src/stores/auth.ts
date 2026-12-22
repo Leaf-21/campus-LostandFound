@@ -9,6 +9,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(tokenStore.get())
   const user = ref<User | null>(null)
   const isLoggedIn = computed(() => !!token.value)
+  const isAdmin = computed(() => user.value?.role === 'ADMIN')
 
   async function login(payload: LoginInput) {
     const res = await loginApi(payload)
@@ -38,5 +39,5 @@ export const useAuthStore = defineStore('auth', () => {
     tokenStore.clear()
   }
 
-  return { token, user, isLoggedIn, login, register, fetchMe, logout }
+  return { token, user, isLoggedIn, isAdmin, login, register, fetchMe, logout }
 })

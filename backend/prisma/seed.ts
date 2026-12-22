@@ -77,6 +77,26 @@ const APPLICATIONS: SeedApp[] = [
   { id: '40000000-0000-4000-8000-000000000009', postIdx: 7, applicationType: 'CLUE', applicantIdx: 0, details: '我在三教 302 讲台下面的抽屉里看到过一本高数下册，可以去看看。', status: 'COMPLETED', reviewNote: '谢谢你的线索，书已经找回来了！', createdAt: '2026-11-16T11:00:00+08:00', reviewedAt: '2026-11-16T12:00:00+08:00', completedAt: '2026-11-16T18:00:00+08:00' },
 ];
 
+type SeedComment = {
+  id: string; postIdx: number; authorIdx: number; content: string; createdAt: string;
+};
+
+const COMMENTS: SeedComment[] = [
+  { id: '60000000-0000-4000-8000-000000000001', postIdx: 0, authorIdx: 0, content: '我在图书馆三楼自习区见过一张深色校园卡，好像被放到服务台了，去问问看。', createdAt: '2026-11-16T16:10:00+08:00' },
+  { id: '60000000-0000-4000-8000-000000000002', postIdx: 0, authorIdx: 3, content: '帮你留意一下，希望早点找到！', createdAt: '2026-11-16T16:25:00+08:00' },
+  { id: '60000000-0000-4000-8000-000000000003', postIdx: 1, authorIdx: 4, content: '蓝色保温杯的话，二食堂的保洁阿姨一般会收去失物处，可以去问问。', createdAt: '2026-11-17T13:05:00+08:00' },
+  { id: '60000000-0000-4000-8000-000000000004', postIdx: 3, authorIdx: 0, content: '信息学院的同学看到了，已经帮忙转到班群里，有消息我在这里回复。', createdAt: '2026-11-18T09:00:00+08:00' },
+];
+
+type SeedBookmark = {
+  id: string; postIdx: number; userIdx: number; createdAt: string;
+};
+
+const BOOKMARKS: SeedBookmark[] = [
+  { id: '50000000-0000-4000-8000-000000000001', postIdx: 0, userIdx: 0, createdAt: '2026-11-16T16:00:00+08:00' },
+  { id: '50000000-0000-4000-8000-000000000002', postIdx: 2, userIdx: 0, createdAt: '2026-11-17T19:20:00+08:00' },
+];
+
 async function main(): Promise<void> {
   console.log('[seed] 开始写入演示数据…');
 
@@ -134,6 +154,30 @@ async function main(): Promise<void> {
     await prisma.application.upsert({ where: { id: a.id }, update: data, create: { ...data, id: a.id } });
   }
   console.log(`[seed] 申请 ${APPLICATIONS.length} 条`);
+
+  for (const c of COMMENTS) {
+    const { postIdx, authorIdx, ...rest } = c;
+    const data = {
+      ...rest,
+      postId: POSTS[postIdx]!.id,
+      userId: USERS[authorIdx]!.id,
+      createdAt: new Date(c.createdAt),
+    };
+    await prisma.comment.upsert({ where: { id: c.id }, update: data, create: { ...data, id: c.id } });
+  }
+  console.log(`[seed] 评论 ${COMMENTS.length} 条`);
+
+  for (const b of BOOKMARKS) {
+    const { postIdx, userIdx, ...rest } = b;
+    const data = {
+      ...rest,
+      postId: POSTS[postIdx]!.id,
+      userId: USERS[userIdx]!.id,
+      createdAt: new Date(b.createdAt),
+    };
+    await prisma.bookmark.upsert({ where: { id: b.id }, update: data, create: { ...data, id: b.id } });
+  }
+  console.log(`[seed] 收藏 ${BOOKMARKS.length} 条`);
   console.log('[seed] 完成。演示账号：student2026 / ' + DEMO_PASSWORD + '，管理员：' + ADMIN_ACCOUNT);
 }
 

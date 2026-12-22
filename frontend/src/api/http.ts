@@ -120,5 +120,8 @@ export const http = {
   },
   patch<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
     return unwrap(instance.patch<ApiResponse<T>, ApiResponse<T>>(url, data, config))
+  },
+  delete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+    return unwrap(instance.delete<ApiResponse<T>, ApiResponse<T>>(url, config))
   }
 }

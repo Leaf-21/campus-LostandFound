@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { LogOut, Plus } from 'lucide-vue-next'
+import { LogOut, Plus, ShieldCheck } from 'lucide-vue-next'
 import PostGrid from '@/components/PostGrid.vue'
 import ApplicationCard from '@/components/ApplicationCard.vue'
 import ConfirmActionDialog from '@/components/ConfirmActionDialog.vue'
@@ -12,6 +12,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { useApplicationActions } from '@/composables/useApplicationActions'
 import { getMyPosts } from '@/api/posts'
 import { cancelApplication, getMyApplications } from '@/api/applications'
+import { getMyBookmarks } from '@/api/bookmarks'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage, avatarText } from '@/utils/format'
 import { APPLICATION_STATUS_LABEL } from '@/utils/constants'
@@ -68,6 +69,34 @@ function makeAppTab() {
 
 const submittedTab = reactive(makeAppTab())
 const receivedTab = reactive(makeAppTab())
+
+/* ---------- 我的收藏 ---------- */
+const bookmarksTab = reactive({
+  list: [] as Post[],
+  page: 1,
+  pageSize: 6,
+  total: 0,
+  totalPages: 0,
+  loading: false,
+  error: '',
+  loaded: false
+})
+
+async function fetchBookmarks() {
+  bookmarksTab.loading = true
+  bookmarksTab.error = ''
+  try {
+    const res = await getMyBookmarks({ page: bookmarksTab.page, pageSize: bookmarksTab.pageSize })
+    bookmarksTab.list = res.items
+    bookmarksTab.total = res.total
+    bookmarksTab.totalPages = res.totalPages
+  } catch (e) {
+    bookmarksTab.error = errorMessage(e)
+  } finally {
+    bookmarksTab.loading = false
+    bookmarksTab.loaded = true
+  }
+}
 
 /* ---------- 申请处理（接受/拒绝/完成） ---------- */
 const {
@@ -152,6 +181,7 @@ watch(activeTab, (tab) => {
   if (tab === 'posts' && !postsTab.loaded) void fetchMyPosts()
   else if (tab === 'submitted' && !submittedTab.loaded) void fetchSubmitted()
   else if (tab === 'received' && !receivedTab.loaded) void fetchReceived()
+  else if (tab === 'bookmarks' && !bookmarksTab.loaded) void fetchBookmarks()
 })
 
 /* 分页变化触发重新请求 */
@@ -166,6 +196,10 @@ watch(
 watch(
   () => receivedTab.page,
   () => void fetchReceived()
+)
+watch(
+  () => bookmarksTab.page,
+  () => void fetchBookmarks()
 )
 
 /* 状态筛选变化：页码重置为 1（页码 watcher 触发请求），已是第 1 页则直接请求 */
@@ -254,6 +288,9 @@ onMounted(() => {
         </p>
       </div>
       <div class="me-profile__actions">
+        <el-button v-if="auth.isAdmin" plain round @click="router.push('/admin')">
+          <ShieldCheck :size="15" class="me-profile__btn-icon" />信息管理
+        </el-button>
         <el-button type="primary" round @click="router.push('/publish')">
           <Plus :size="15" class="me-profile__btn-icon" />发布信息
         </el-button>
@@ -263,7 +300,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 三个 Tab -->
+    <!-- 四个 Tab -->
     <el-tabs v-model="activeTab" class="me-tabs">
       <!-- 我的发布 -->
       <el-tab-pane label="我的发布" name="posts">
@@ -393,6 +430,32 @@ onMounted(() => {
             v-model:current-page="receivedTab.page"
             :page-size="receivedTab.pageSize"
             :total="receivedTab.total"
+            layout="prev, pager, next, total"
+            background
+          />
+        </template>
+      </el-tab-pane>
+
+      <!-- 我的收藏 -->
+      <el-tab-pane label="我的收藏" name="bookmarks">
+        <LoadingSkeleton v-if="bookmarksTab.loading && !bookmarksTab.list.length" variant="cards" :count="3" />
+        <ErrorState v-else-if="bookmarksTab.error" :message="bookmarksTab.error" @retry="fetchBookmarks" />
+        <EmptyState
+          v-else-if="!bookmarksTab.list.length"
+          title="还没有收藏过信息"
+          description="在信息详情页点击「收藏」，关注的信息会集中展示在这里。"
+          action-text="去信息广场"
+          @action="router.push('/posts')"
+        />
+        <template v-else>
+          <div class="me-grid" :class="{ 'is-refreshing': bookmarksTab.loading }">
+            <PostGrid :posts="bookmarksTab.list" />
+          </div>
+          <el-pagination
+            v-if="bookmarksTab.totalPages > 1"
+            v-model:current-page="bookmarksTab.page"
+            :page-size="bookmarksTab.pageSize"
+            :total="bookmarksTab.total"
             layout="prev, pager, next, total"
             background
           />

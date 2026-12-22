@@ -16,6 +16,9 @@ tags:
   - name: Files
   - name: Posts
   - name: Applications
+  - name: Comments
+  - name: Bookmarks
+  - name: Stats
   - name: Admin
 paths:
   /auth/register:
@@ -509,6 +512,114 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ApiResponse' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /posts/{postId}/comments:
+    parameters:
+      - in: path
+        name: postId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Comments]
+      summary: 查看某条信息的评论（公开）
+      security: []
+      responses:
+        '200':
+          description: 评论数组（createdAt 升序）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Comments]
+      summary: 发表评论
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 2, maxLength: 500 }
+      responses:
+        '201':
+          description: 评论成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /comments/{commentId}:
+    delete:
+      tags: [Comments]
+      summary: 删除本人评论（管理员可删任意）
+      parameters:
+        - in: path
+          name: commentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /posts/{postId}/bookmark:
+    parameters:
+      - in: path
+        name: postId
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Bookmarks]
+      summary: 收藏信息（幂等）
+      responses:
+        '200':
+          description: 收藏成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Bookmarks]
+      summary: 取消收藏（幂等）
+      responses:
+        '200':
+          description: 已取消收藏
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
+  /users/me/bookmarks:
+    get:
+      tags: [Bookmarks]
+      summary: 我的收藏（按收藏时间倒序）
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 50, default: 12 }
+      responses:
+        '200':
+          description: 收藏列表（Post 分页）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /stats:
+    get:
+      tags: [Stats]
+      summary: 平台统计（公开）
+      security: []
+      responses:
+        '200':
+          description: 统计结果 { totalPosts, openCount, resolvedCount, weekNewCount }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponse' }
 components:
   securitySchemes:
     bearerAuth:
