@@ -8,8 +8,8 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 const DEMO_PASSWORD = process.env.DEMO_USER_PASSWORD ?? 'Passw0rd!';
-const ADMIN_ACCOUNT = process.env.ADMIN_ACCOUNT ?? 'admin';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'Admin@2026';
+const ADMIN_ACCOUNT = process.env.ADMIN_ACCOUNT ?? '24125011003';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? '830707ws';
 
 const CATEGORIES = [
   { id: '10000000-0000-4000-8000-000000000001', code: 'DIGITAL', name: '数码产品', sortOrder: 1 },
@@ -27,7 +27,7 @@ const USERS: SeedUser[] = [
   { id: '00000000-0000-4000-8000-000000000203', account: 'orange2026', nickname: '橙子学姐', phone: null, email: null, role: 'USER', createdAt: '2026-11-16T09:20:00+08:00' },
   { id: '00000000-0000-4000-8000-000000000204', account: 'xiaobei2026', nickname: '小北', phone: null, email: null, role: 'USER', createdAt: '2026-11-16T09:30:00+08:00' },
   { id: '00000000-0000-4000-8000-000000000205', account: 'anan2026', nickname: '安安', phone: null, email: null, role: 'USER', createdAt: '2026-11-16T09:40:00+08:00' },
-  { id: '00000000-0000-4000-8000-000000000101', account: ADMIN_ACCOUNT, nickname: '平台管理员', phone: null, email: null, role: 'ADMIN', createdAt: '2026-11-15T09:00:00+08:00' },
+  { id: '00000000-0000-4000-8000-000000000101', account: ADMIN_ACCOUNT, nickname: '241250110.3', phone: null, email: null, role: 'ADMIN', createdAt: '2026-11-15T09:00:00+08:00' },
 ];
 
 type SeedPost = {

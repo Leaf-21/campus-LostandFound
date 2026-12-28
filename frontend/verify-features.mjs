@@ -82,7 +82,7 @@ try {
 
   // 5. 管理员
   await logout()
-  await login('admin', 'Admin@2026')
+  await login('24125011003', '830707ws')
   await page.goto(`${BASE}/admin`)
   await wait(2200)
   const rows = page.locator('.admin-row')

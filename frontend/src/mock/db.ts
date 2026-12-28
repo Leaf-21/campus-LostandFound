@@ -73,9 +73,9 @@ const seedUsers: MockUser[] = [
   },
   {
     id: '00000000-0000-4000-8000-000000000206',
-    account: 'admin',
-    password: 'Admin@2026',
-    nickname: '平台管理员',
+    account: '24125011003',
+    password: '830707ws',
+    nickname: '241250110.3',
     avatarUrl: null,
     phone: null,
     email: null,
@@ -108,7 +108,7 @@ export function setCurrentUserId(id: string | null) {
 }
 
 /** Mock 数据持久化：同浏览器的多个标签页共享演示数据（双账号互动演示用；无痕窗口存储隔离，不互通） */
-const STORAGE_KEY = 'mock-db-v2'
+const STORAGE_KEY = 'mock-db-v3'
 
 /** 评论（存 authorId，出参时转 UserSummary） */
 export interface MockComment {

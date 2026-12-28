@@ -124,7 +124,7 @@ npm run dev            # http://localhost:5173
 
 - **只看界面与交互（无需数据库，推荐）**：前端默认 Mock 模式（`.env` 里 `VITE_USE_MOCK=true`），只需
   `cd frontend && npm ci && npm run dev`，访问 http://localhost:5173。演示账号：
-  `student2026 / Passw0rd!`、`azhe2026 / Passw0rd!`、管理员 `admin / Admin@2026`。
+  `student2026 / Passw0rd!`、`azhe2026 / Passw0rd!`、管理员 `24125011003 / 830707ws`。
 - **完整前后端**：本机安装 MySQL 8.4 → 按 `docs/10_环境配置与部署说明.md` §4.1 执行建库 SQL →
   复制 `backend/.env.example` 为 `.env`，把 `DATABASE_URL` 和 `TEST_DATABASE_URL` 中的
   `127.0.0.1:3307` 改成本机 MySQL 地址与端口（系统默认实例为 `3306`）→

@@ -311,7 +311,7 @@ Write-Host " 前端：   $frontendUrl" -ForegroundColor White
 Write-Host " 后端：   $backendUrl/health" -ForegroundColor White
 Write-Host ""
 Write-Host " 演示账号：student2026 / Passw0rd!" -ForegroundColor Yellow
-Write-Host " 管理员：  admin / Admin@2026" -ForegroundColor Yellow
+Write-Host " 管理员：  24125011003 / 830707ws" -ForegroundColor Yellow
 Write-Host ""
 Write-Host " 关闭服务：powershell -ExecutionPolicy Bypass -File scripts\stop-all.ps1" -ForegroundColor DarkGray
 Write-Host " 日志目录：$logDir" -ForegroundColor DarkGray

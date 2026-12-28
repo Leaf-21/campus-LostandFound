@@ -11,8 +11,8 @@ process.env.DATABASE_URL =
 process.env.JWT_SECRET = 'test_jwt_secret_at_least_32_characters_long_ok';
 process.env.PORT = '3101';
 process.env.CORS_ORIGIN = 'http://localhost:5173';
-process.env.ADMIN_ACCOUNT = 'admin';
-process.env.ADMIN_PASSWORD = 'Admin@2026';
+process.env.ADMIN_ACCOUNT = '24125011003';
+process.env.ADMIN_PASSWORD = '830707ws';
 process.env.DEMO_USER_PASSWORD = 'Passw0rd!';
 process.env.PUBLIC_BASE_URL = 'http://localhost:3000';
 

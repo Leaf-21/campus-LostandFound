@@ -52,11 +52,11 @@ curl http://localhost:3000/api/v1/posts    # 信息广场（默认 OPEN + PROCES
 | `xiaobei2026` | 小北 | 数据多样性 |
 | `anan2026` | 安安 | 数据多样性 |
 
-管理员账号密码取 `.env` 的 `ADMIN_ACCOUNT` / `ADMIN_PASSWORD`（默认 `admin` / `Admin@2026`）：
+管理员账号密码取 `.env` 的 `ADMIN_ACCOUNT` / `ADMIN_PASSWORD`（默认 `24125011003` / `830707ws`）：
 
 | 账号 | 昵称 | 权限 |
 |---|---|---|
-| `admin` | 平台管理员 | 可调用 `/api/v1/admin/*` 隐藏/恢复信息（前端无管理页面，用 Postman 等工具） |
+| `24125011003` | 平台管理员 | 可调用 `/api/v1/admin/*` 隐藏/恢复信息（前端无管理页面，用 Postman 等工具） |
 
 ### 推荐演示流程
 

@@ -20,8 +20,8 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
   UPLOAD_DIR: z.string().min(1).default('uploads'),
   MAX_FILE_SIZE_MB: z.coerce.number().int().min(1).max(50).default(5),
-  ADMIN_ACCOUNT: z.string().min(1).default('admin'),
-  ADMIN_PASSWORD: z.string().min(1).default('change_this_before_seed'),
+  ADMIN_ACCOUNT: z.string().min(1).default('24125011003'),
+  ADMIN_PASSWORD: z.string().min(1).default('830707ws'),
   DEMO_USER_PASSWORD: z.string().min(1).default('Passw0rd!'),
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
 });
